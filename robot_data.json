@@ -1,53 +1,53 @@
 {
   "ccmn": {
-    "copper": 97090.0,
-    "aluminum": 22880.0
+    "copper": 96760.0,
+    "aluminum": 22890.0
   },
   "yf_spot": {
     "HRC=F": {
-      "price": 1403.0,
-      "prev": 1352.0,
-      "delta": 51.0,
-      "delta_pct": 3.772
+      "price": 1437.0,
+      "prev": 1407.0,
+      "delta": 30.0,
+      "delta_pct": 2.132
     },
     "BZ=F": {
-      "price": 91.080002,
-      "prev": 94.610001,
-      "delta": -3.529999,
-      "delta_pct": -3.731
+      "price": 88.900002,
+      "prev": 95.440002,
+      "delta": -6.540001,
+      "delta_pct": -6.852
     },
     "CL=F": {
-      "price": 83.919998,
-      "prev": 83.68,
-      "delta": 0.239998,
-      "delta_pct": 0.287
+      "price": 83.760002,
+      "prev": 83.080002,
+      "delta": 0.68,
+      "delta_pct": 0.818
     },
     "EURUSD=X": {
-      "price": 1.09553,
-      "prev": 1.097008,
-      "delta": -0.001478,
-      "delta_pct": -0.135
+      "price": 1.087193,
+      "prev": 1.097213,
+      "delta": -0.01002,
+      "delta_pct": -0.913
     },
     "EURCZK=X": {
-      "price": 24.4077,
-      "prev": 24.4053,
-      "delta": 0.002399,
-      "delta_pct": 0.01
+      "price": 24.369301,
+      "prev": 24.4025,
+      "delta": -0.033199,
+      "delta_pct": -0.136
     },
     "HG=F": {
-      "price": 5.5715,
-      "prev": 5.3325,
-      "delta": 0.239,
-      "delta_pct": 4.482
+      "price": 5.532,
+      "prev": 5.517,
+      "delta": 0.015,
+      "delta_pct": 0.272
     },
     "ALI=F": {
-      "price": 2804.25,
-      "prev": 2822.75,
-      "delta": -18.5,
-      "delta_pct": -0.655
+      "price": 2797.75,
+      "prev": 2822.25,
+      "delta": -24.5,
+      "delta_pct": -0.868
     }
   },
-  "_ts": "2026-11-27 14:56",
+  "_ts": "2026-11-30 16:48",
   "_health": {
     "ccmn_copper": true,
     "ccmn_aluminum": true,
@@ -55,5 +55,5 @@
     "eurusd": true,
     "history": true
   },
-  "_alert_sig": "2026-11-27|Brent den: -3.7 % (pr\u00e1h \u00b13.0 %) \u00b7 $91.08|M\u011b\u010f COMEX (HG=F) den: +4.5 % (pr\u00e1h \u00b13.0 %) \u00b7 5.5715 USD/lb"
+  "_alert_sig": "2026-11-30|Brent den: -6.9 % (pr\u00e1h \u00b13.0 %) \u00b7 $88.90"
 }
