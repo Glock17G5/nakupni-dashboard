@@ -1,53 +1,53 @@
 {
   "ccmn": {
-    "copper": 96760.0,
-    "aluminum": 22890.0
+    "copper": 97490.0,
+    "aluminum": 22940.0
   },
   "yf_spot": {
     "HRC=F": {
-      "price": 1437.0,
-      "prev": 1407.0,
-      "delta": 30.0,
-      "delta_pct": 2.132
+      "price": 1441.0,
+      "prev": 1403.0,
+      "delta": 38.0,
+      "delta_pct": 2.708
     },
     "BZ=F": {
-      "price": 88.900002,
-      "prev": 95.440002,
-      "delta": -6.540001,
-      "delta_pct": -6.852
+      "price": 91.75,
+      "prev": 95.660004,
+      "delta": -3.910004,
+      "delta_pct": -4.087
     },
     "CL=F": {
-      "price": 83.760002,
-      "prev": 83.080002,
-      "delta": 0.68,
-      "delta_pct": 0.818
+      "price": 86.099998,
+      "prev": 82.400002,
+      "delta": 3.699997,
+      "delta_pct": 4.49
     },
     "EURUSD=X": {
-      "price": 1.087193,
-      "prev": 1.097213,
-      "delta": -0.01002,
-      "delta_pct": -0.913
+      "price": 1.086248,
+      "prev": 1.093326,
+      "delta": -0.007078,
+      "delta_pct": -0.647
     },
     "EURCZK=X": {
-      "price": 24.369301,
-      "prev": 24.4025,
-      "delta": -0.033199,
-      "delta_pct": -0.136
+      "price": 24.3209,
+      "prev": 24.402399,
+      "delta": -0.081499,
+      "delta_pct": -0.334
     },
     "HG=F": {
-      "price": 5.532,
-      "prev": 5.517,
-      "delta": 0.015,
-      "delta_pct": 0.272
+      "price": 5.585,
+      "prev": 5.462,
+      "delta": 0.123,
+      "delta_pct": 2.252
     },
     "ALI=F": {
-      "price": 2797.75,
-      "prev": 2822.25,
-      "delta": -24.5,
-      "delta_pct": -0.868
+      "price": 2837.0,
+      "prev": 2826.75,
+      "delta": 10.25,
+      "delta_pct": 0.363
     }
   },
-  "_ts": "2026-11-30 16:48",
+  "_ts": "2026-12-01 23:43",
   "_health": {
     "ccmn_copper": true,
     "ccmn_aluminum": true,
@@ -55,5 +55,5 @@
     "eurusd": true,
     "history": true
   },
-  "_alert_sig": "2026-11-30|Brent den: -6.9 % (pr\u00e1h \u00b13.0 %) \u00b7 $88.90"
+  "_alert_sig": "2026-12-01|Brent den: -4.1 % (pr\u00e1h \u00b13.0 %) \u00b7 $91.75"
 }
