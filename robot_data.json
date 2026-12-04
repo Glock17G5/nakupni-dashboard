@@ -1,53 +1,53 @@
 {
   "ccmn": {
-    "copper": 100740.0,
-    "aluminum": 22450.0
+    "copper": 100460.0,
+    "aluminum": 22410.0
   },
   "yf_spot": {
     "HRC=F": {
-      "price": 1445.0,
-      "prev": 1407.0,
-      "delta": 38.0,
-      "delta_pct": 2.701
+      "price": 1417.0,
+      "prev": 1413.0,
+      "delta": 4.0,
+      "delta_pct": 0.283
     },
     "BZ=F": {
-      "price": 92.529999,
-      "prev": 94.790001,
-      "delta": -2.260002,
-      "delta_pct": -2.384
+      "price": 89.239998,
+      "prev": 92.940002,
+      "delta": -3.700005,
+      "delta_pct": -3.981
     },
     "CL=F": {
-      "price": 87.010002,
-      "prev": 86.410004,
-      "delta": 0.599998,
-      "delta_pct": 0.694
+      "price": 83.489998,
+      "prev": 84.360001,
+      "delta": -0.870003,
+      "delta_pct": -1.031
     },
     "EURUSD=X": {
-      "price": 1.081783,
-      "prev": 1.085847,
-      "delta": -0.004064,
-      "delta_pct": -0.374
+      "price": 1.081315,
+      "prev": 1.08441,
+      "delta": -0.003096,
+      "delta_pct": -0.285
     },
     "EURCZK=X": {
-      "price": 24.320801,
-      "prev": 24.319201,
-      "delta": 0.0016,
-      "delta_pct": 0.007
+      "price": 24.3339,
+      "prev": 24.312401,
+      "delta": 0.0215,
+      "delta_pct": 0.088
     },
     "HG=F": {
-      "price": 5.692,
-      "prev": 5.504,
-      "delta": 0.188,
-      "delta_pct": 3.416
+      "price": 5.537,
+      "prev": 5.618,
+      "delta": -0.081,
+      "delta_pct": -1.442
     },
     "ALI=F": {
-      "price": 2842.25,
-      "prev": 2856.0,
-      "delta": -13.75,
-      "delta_pct": -0.481
+      "price": 2933.5,
+      "prev": 2871.25,
+      "delta": 62.25,
+      "delta_pct": 2.168
     }
   },
-  "_ts": "2026-12-03 04:50",
+  "_ts": "2026-12-04 05:51",
   "_health": {
     "ccmn_copper": true,
     "ccmn_aluminum": true,
@@ -55,5 +55,5 @@
     "eurusd": true,
     "history": true
   },
-  "_alert_sig": "2026-12-03|CCMN m\u011b\u010f vs v\u010dera: +3.3 % (pr\u00e1h \u00b13.0 %) \u00b7 100740 CNY/t|M\u011b\u010f COMEX (HG=F) den: +3.4 % (pr\u00e1h \u00b13.0 %) \u00b7 5.692 USD/lb"
+  "_alert_sig": "2026-12-04|Brent den: -4.0 % (pr\u00e1h \u00b13.0 %) \u00b7 $89.24"
 }
