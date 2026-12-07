@@ -1,53 +1,53 @@
 {
   "ccmn": {
-    "copper": 100460.0,
-    "aluminum": 22410.0
+    "copper": 100620.0,
+    "aluminum": 21660.0
   },
   "yf_spot": {
     "HRC=F": {
-      "price": 1478.0,
-      "prev": 1417.0,
-      "delta": 61.0,
-      "delta_pct": 4.305
+      "price": 1459.0,
+      "prev": 1418.0,
+      "delta": 41.0,
+      "delta_pct": 2.891
     },
     "BZ=F": {
-      "price": 91.480003,
-      "prev": 92.940002,
-      "delta": -1.459999,
-      "delta_pct": -1.571
+      "price": 90.610001,
+      "prev": 91.629997,
+      "delta": -1.019997,
+      "delta_pct": -1.113
     },
     "CL=F": {
-      "price": 83.029999,
-      "prev": 84.360001,
-      "delta": -1.330002,
-      "delta_pct": -1.577
+      "price": 82.129997,
+      "prev": 83.150002,
+      "delta": -1.020004,
+      "delta_pct": -1.227
     },
     "EURUSD=X": {
-      "price": 1.083189,
-      "prev": 1.08441,
-      "delta": -0.001222,
-      "delta_pct": -0.113
+      "price": 1.086957,
+      "prev": 1.081315,
+      "delta": 0.005642,
+      "delta_pct": 0.522
     },
     "EURCZK=X": {
-      "price": 24.4007,
-      "prev": 24.312401,
-      "delta": 0.088299,
-      "delta_pct": 0.363
+      "price": 24.410999,
+      "prev": 24.3176,
+      "delta": 0.093399,
+      "delta_pct": 0.384
     },
     "HG=F": {
-      "price": 5.652,
-      "prev": 5.618,
-      "delta": 0.034,
-      "delta_pct": 0.605
+      "price": 5.5545,
+      "prev": 5.578,
+      "delta": -0.0235,
+      "delta_pct": -0.421
     },
     "ALI=F": {
-      "price": 2884.5,
-      "prev": 2933.5,
-      "delta": -49.0,
-      "delta_pct": -1.67
+      "price": 2788.5,
+      "prev": 2929.25,
+      "delta": -140.75,
+      "delta_pct": -4.805
     }
   },
-  "_ts": "2026-12-04 21:27",
+  "_ts": "2026-12-07 16:52",
   "_health": {
     "ccmn_copper": true,
     "ccmn_aluminum": true,
@@ -55,5 +55,5 @@
     "eurusd": true,
     "history": true
   },
-  "_alert_sig": "2026-12-04|"
+  "_alert_sig": "2026-12-07|CCMN hlin\u00edk vs v\u010dera: -3.3 % (pr\u00e1h \u00b13.0 %) \u00b7 21660 CNY/t|Hlin\u00edk COMEX (ALI=F) den: -4.8 % (pr\u00e1h \u00b13.0 %) \u00b7 2788.5 USD"
 }
