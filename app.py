@@ -179,10 +179,7 @@ def require_app_authentication() -> None:
     """
     app_key = _load_app_key()
     if not app_key:
-        st.error(t(
-            "Chybí nebo je neplatné nastavení **APP_KEY** v Streamlit secrets "
-            "(soubor `.streamlit/secrets.toml` lokálně nebo Secrets ve Streamlit Cloud)."
-        ))
+        st.error(t("Přihlášení teď nejde."))
         st.stop()
 
     if st.session_state.get(_SESSION_AUTH):
@@ -200,9 +197,6 @@ def require_app_authentication() -> None:
     _left, _center, _right = st.columns([1, 1.2, 1])
     with _center:
         st.markdown(f"### {t('🔒 Přístup k dashboardu')}")
-        st.caption(
-            t("Heslo je jen ve Streamlit Secrets, ne v Gitu a ne v adrese stránky.")
-        )
         manual_key = st.text_input(
             t("Heslo"),
             type="password",
@@ -214,8 +208,6 @@ def require_app_authentication() -> None:
                 st.rerun()
             else:
                 st.error(t("Neplatné heslo. Přístup odepřen."))
-        if url_key:
-            st.warning(t("Odkaz s klíčem už neplatí. Zadejte heslo."))
 
     st.stop()
 
