@@ -1,53 +1,53 @@
 {
   "ccmn": {
-    "copper": 96950.0,
-    "aluminum": 20180.0
+    "copper": 95150.0,
+    "aluminum": 19840.0
   },
   "yf_spot": {
     "HRC=F": {
-      "price": 1457.0,
+      "price": 1462.0,
       "prev": 1418.0,
-      "delta": 39.0,
-      "delta_pct": 2.75
+      "delta": 44.0,
+      "delta_pct": 3.103
     },
     "BZ=F": {
-      "price": 82.75,
-      "prev": 90.18,
-      "delta": -7.43,
-      "delta_pct": -8.239
+      "price": 84.519997,
+      "prev": 84.769997,
+      "delta": -0.25,
+      "delta_pct": -0.295
     },
     "CL=F": {
-      "price": 76.93,
-      "prev": 81.910004,
-      "delta": -4.980003,
-      "delta_pct": -6.08
+      "price": 77.309998,
+      "prev": 77.199997,
+      "delta": 0.110001,
+      "delta_pct": 0.142
     },
     "EURUSD=X": {
-      "price": 1.078749,
-      "prev": 1.089206,
-      "delta": -0.010457,
-      "delta_pct": -0.96
+      "price": 1.074576,
+      "prev": 1.076195,
+      "delta": -0.001619,
+      "delta_pct": -0.15
     },
     "EURCZK=X": {
-      "price": 24.4746,
-      "prev": 24.432501,
-      "delta": 0.042099,
-      "delta_pct": 0.172
+      "price": 24.492599,
+      "prev": 24.4841,
+      "delta": 0.008499,
+      "delta_pct": 0.035
     },
     "HG=F": {
-      "price": 5.489,
-      "prev": 5.475,
-      "delta": 0.014,
-      "delta_pct": 0.256
+      "price": 5.2995,
+      "prev": 5.389,
+      "delta": -0.0895,
+      "delta_pct": -1.661
     },
     "ALI=F": {
-      "price": 2820.0,
-      "prev": 2875.75,
-      "delta": -55.75,
-      "delta_pct": -1.939
+      "price": 2760.0,
+      "prev": 2901.0,
+      "delta": -141.0,
+      "delta_pct": -4.86
     }
   },
-  "_ts": "2026-12-11 21:53",
+  "_ts": "2026-12-14 22:22",
   "_health": {
     "ccmn_copper": true,
     "ccmn_aluminum": true,
@@ -55,5 +55,5 @@
     "eurusd": true,
     "history": true
   },
-  "_alert_sig": "2026-12-11|Brent den: -8.2 % (pr\u00e1h \u00b13.0 %) \u00b7 $82.75|CCMN hlin\u00edk vs v\u010dera: -3.4 % (pr\u00e1h \u00b13.0 %) \u00b7 20180 CNY/t"
+  "_alert_sig": "2026-12-14|Hlin\u00edk COMEX (ALI=F) den: -4.9 % (pr\u00e1h \u00b13.0 %) \u00b7 2760.0 USD"
 }
