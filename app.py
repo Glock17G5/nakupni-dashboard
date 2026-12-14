@@ -2492,51 +2492,105 @@ def fetch_ccmn_spot(metal: str = "copper") -> dict | None:
 # ─────────────────────────────────────────────────────────────────────────────
 # ==============================================================================
 
+_CNB_DAILY_TXT = (
+    "https://www.cnb.cz/cs/financni-trhy/devizovy-trh/"
+    "kurzy-devizoveho-trhu/kurzy-devizoveho-trhu/denni_kurz.txt"
+)
+_CNB_DAILY_JSON = "https://api.cnb.cz/cnbapi/exrates/daily?lang=EN"
+
+
+def _cnb_rates_from_txt(text: str) -> dict | None:
+    """Řádky denni_kurz.txt. Formát: Země|Měna|Množství|Kód|Kurz."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if len(lines) < 3 or "|" not in lines[0]:
+        return None
+    date_str = lines[0].split("#")[0].strip()
+    rates: dict = {"_date": date_str, "_ts": now_prague().strftime("%Y-%m-%d %H:%M")}
+    for line in lines[2:]:
+        parts = line.split("|")
+        if len(parts) != 5:
+            continue
+        country, currency, amount_str, code, rate_str = parts
+        try:
+            amount = int(amount_str)
+            rate_unit = float(rate_str.replace(",", ".")) / amount
+        except (ValueError, ZeroDivisionError):
+            continue
+        rates[code.strip().upper()] = {
+            "rate": round(rate_unit, 6),
+            "amount": amount,
+            "currency": currency.strip(),
+            "country": country.strip(),
+        }
+    return rates if len(rates) > 3 else None
+
+
+def _cnb_rates_from_json(payload: dict) -> dict | None:
+    """Záložní denní lístek z api.cnb.cz. Kurz je už za amount jednotek."""
+    rows = payload.get("rates") if isinstance(payload, dict) else None
+    if not isinstance(rows, list) or not rows:
+        return None
+    valid = str(rows[0].get("validFor") or "")
+    try:
+        date_str = datetime.strptime(valid[:10], "%Y-%m-%d").strftime("%d.%m.%Y")
+    except ValueError:
+        date_str = valid
+    rates: dict = {"_date": date_str, "_ts": now_prague().strftime("%Y-%m-%d %H:%M")}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        code = str(row.get("currencyCode") or "").strip().upper()
+        try:
+            amount = int(row.get("amount") or 1)
+            rate_unit = float(row.get("rate")) / amount
+        except (TypeError, ValueError, ZeroDivisionError):
+            continue
+        if not code:
+            continue
+        rates[code] = {
+            "rate": round(rate_unit, 6),
+            "amount": amount,
+            "currency": str(row.get("currency") or "").strip(),
+            "country": str(row.get("country") or "").strip(),
+        }
+    return rates if len(rates) > 3 else None
+
+
+def _load_cnb_rates_once() -> dict:
+    """Textový lístek, a když nepřijde, JSON z api.cnb.cz. Neúspěch vyhodí chybu."""
+    try:
+        resp = requests.get(_CNB_DAILY_TXT, timeout=15)
+        resp.encoding = "utf-8"
+        if resp.ok:
+            parsed = _cnb_rates_from_txt(resp.text)
+            if parsed:
+                return parsed
+    except Exception:
+        pass
+    resp = requests.get(_CNB_DAILY_JSON, timeout=15)
+    resp.raise_for_status()
+    parsed = _cnb_rates_from_json(resp.json())
+    if not parsed:
+        raise RuntimeError("ČNB")
+    return parsed
+
+
 @st.cache_data(ttl=CACHE_TTL, show_spinner=False)
+def _fetch_cnb_rates_cached() -> dict:
+    """Úspěšný lístek se hodinu drží. Neúspěch se neukládá, další otevření to zkusí znovu."""
+    return _load_cnb_rates_once()
+
+
 def fetch_cnb_rates() -> dict | None:
     """
-    Stahuje denní kurzovní lístek ČNB z URL:
-    https://www.cnb.cz/cs/financni-trhy/devizovy-trh/kurzy-devizoveho-trhu/
-           kurzy-devizoveho-trhu/denni_kurz.txt
-    Formát řádku: Země|Měna|Množství|Kód|Kurz
+    Denní kurzovní lístek ČNB.
     Vrátí dict {KÓD: {rate, amount, currency, country}, _date, _ts} nebo None.
     """
-    url = (
-        "https://www.cnb.cz/cs/financni-trhy/devizovy-trh/"
-        "kurzy-devizoveho-trhu/kurzy-devizoveho-trhu/denni_kurz.txt"
-    )
     try:
-        resp = requests.get(url, timeout=15)
-        resp.encoding = "utf-8"
-        lines = resp.text.strip().split("\n")
-        if len(lines) < 3:
-            return None
-
-        date_str = lines[0].split("#")[0].strip()   # "02.05.2024"
-        rates: dict = {"_date": date_str, "_ts": now_prague().strftime("%Y-%m-%d %H:%M")}
-
-        for line in lines[2:]:
-            parts = line.strip().split("|")
-            if len(parts) != 5:
-                continue
-            country, currency, amount_str, code, rate_str = parts
-            try:
-                amount     = int(amount_str)
-                rate_val   = float(rate_str.replace(",", "."))
-                rate_unit  = rate_val / amount     # normalizace na 1 jednotku
-                code_key = code.strip().upper()
-                rates[code_key] = {
-                    "rate":     round(rate_unit, 6),
-                    "amount":   amount,
-                    "currency": currency.strip(),
-                    "country":  country.strip(),
-                }
-            except (ValueError, ZeroDivisionError):
-                continue
-
-        return rates if len(rates) > 3 else None
+        rates = _fetch_cnb_rates_cached()
     except Exception:
         return None
+    return rates if isinstance(rates, dict) and len(rates) > 3 else None
 
 
 def _cnb_year_fx_once(year: int) -> pd.DataFrame | None:
