@@ -10,6 +10,7 @@
 
 # ── Standardní knihovny ────────────────────────────────────────────────────────
 import base64
+import hmac
 import html
 import json
 import math
@@ -119,20 +120,46 @@ def _load_supplier_key() -> str | None:
         return None
 
 
+def _key_matches(given: str, expected: str | None) -> bool:
+    """Stejná délka i obsah. Heslo se nikam nezapisuje."""
+    if not expected or not given:
+        return False
+    left = given.encode()
+    right = expected.encode()
+    if len(left) != len(right):
+        return False
+    return hmac.compare_digest(left, right)
+
+
 def _authenticate_user(access_key: str) -> bool:
     """Ověří APP_KEY / SUPPLIER_KEY a nastaví relaci. Vrací True při úspěchu."""
-    app_key = _load_app_key()
-    supplier_key = _load_supplier_key()
     key = access_key.strip()
-    if app_key and key == app_key:
+    if _key_matches(key, _load_app_key()):
         st.session_state[_SESSION_AUTH] = True
         st.session_state[_SESSION_ROLE] = "admin"
         return True
-    if supplier_key and key == supplier_key:
+    if _key_matches(key, _load_supplier_key()):
         st.session_state[_SESSION_AUTH] = True
         st.session_state[_SESSION_ROLE] = "supplier"
         return True
     return False
+
+
+def _drop_key_from_address() -> None:
+    """Heslo nesmí zůstat v odkazu. Stačí, že relace už běží."""
+    if "key" not in st.query_params:
+        return
+    try:
+        del st.query_params["key"]
+    except Exception:
+        pass
+
+
+def _logout() -> None:
+    st.session_state[_SESSION_AUTH] = False
+    st.session_state.pop(_SESSION_ROLE, None)
+    _drop_key_from_address()
+    st.rerun()
 
 
 def _query_param_key() -> str | None:
@@ -160,32 +187,35 @@ def require_app_authentication() -> None:
 
     if st.session_state.get(_SESSION_AUTH):
         st.session_state.setdefault(_SESSION_ROLE, "admin")
+        if "key" in st.query_params:
+            _drop_key_from_address()
+            st.rerun()
         return
 
     url_key = _query_param_key()
     if url_key and _authenticate_user(url_key):
-        return
+        _drop_key_from_address()
+        st.rerun()
 
     _left, _center, _right = st.columns([1, 1.2, 1])
     with _center:
         st.markdown(f"### {t('🔒 Přístup k dashboardu')}")
         st.caption(
-            t("Přihlaste se tajným odkazem (`?key=…`) nebo zadejte přístupové heslo.")
+            t("Heslo je jen ve Streamlit Secrets, ne v Gitu a ne v adrese stránky.")
         )
         manual_key = st.text_input(
-            t("Heslo / přístupový klíč"),
+            t("Heslo"),
             type="password",
             key="app_manual_key",
-            placeholder=t("Zadejte APP_KEY"),
         )
         if st.button(t("Přihlásit se"), type="primary", use_container_width=True):
             if _authenticate_user(manual_key):
-                st.query_params["key"] = manual_key.strip()
+                _drop_key_from_address()
                 st.rerun()
             else:
                 st.error(t("Neplatné heslo. Přístup odepřen."))
-        if url_key and not _authenticate_user(url_key):
-            st.warning(t("Parametr `key` v adrese URL není platný."))
+        if url_key:
+            st.warning(t("Odkaz s klíčem už neplatí. Zadejte heslo."))
 
     st.stop()
 
@@ -4438,12 +4468,15 @@ def render_header() -> None:
     st.markdown(header_html, unsafe_allow_html=True)
 
     with st.container(key="refresh_row"):
-        c1, _gap = st.columns([1.15, 5.8])
+        c1, c2, _gap = st.columns([1.15, 1.05, 4.75])
         with c1:
             if st.button(t("🔄  Obnovit data"), use_container_width=True):
                 st.cache_data.clear()
                 st.session_state.pop("_sidebar_csv_ready", None)
                 st.rerun()
+        with c2:
+            if st.button(t("Odhlásit"), use_container_width=True):
+                _logout()
 
 
 def render_global_controls() -> tuple[str, str]:
@@ -10059,8 +10092,7 @@ def _render_gps_delete_form(row_key: str, container: str) -> None:
         st.session_state["gps_delete_key"] = None
         st.rerun()
     if confirmed:
-        app_key = _load_app_key() or ""
-        if pw.strip() != app_key:
+        if not _key_matches(pw.strip(), _load_app_key()):
             st.error(t("Špatné heslo, kontejner nebyl smazán."))
             return
         st.session_state["gps_delete_key"] = None
