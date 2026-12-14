@@ -2792,35 +2792,238 @@ def fetch_cny_czk_history(period: str = "3mo") -> tuple[pd.DataFrame | None, boo
     return filter_history_by_period(full), derived
 
 
-@st.cache_data(ttl=CACHE_TTL, show_spinner=False)
-def _eur_cny_history_full() -> tuple[pd.DataFrame | None, bool]:
-    """Plná historie EUR/CNY — přímý ticker, jinak odvozeno EURUSD ÷ CNYUSD."""
-    direct = _yf_history("EURCNY=X")
-    if direct is not None and not direct.empty:
-        return direct, False
+_EURCNY_CSV = "eurcny_history.csv"
+_ECB_DAILY_XML = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
+_ECB_RECENT_XML = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml"
+_CFETS_EURCNY_URL = "https://www.chinamoney.com.cn/ags/ms/cm-u-bk-ccpr/CcprHisNew"
+_ALERT_EURCNY_7D_PCT = 1.0
+_ALERT_EURCNY_GAP_PCT = 0.4
+_EURCNY_COLUMNS = ("ECB", "CFETS", "CNB")
 
-    eur_usd = _yf_history("EURUSD=X")
-    cny_usd = _yf_history("CNYUSD=X")
-    if eur_usd is None or cny_usd is None or eur_usd.empty or cny_usd.empty:
-        return None, False
 
-    merged = pd.merge(
-        eur_usd.rename(columns={"Close": "eur_usd"}),
-        cny_usd.rename(columns={"Close": "cny_usd"}),
-        on="Date",
-        how="inner",
+def _ecb_cny_from_xml(text: str) -> list[tuple[str, float]]:
+    """Přímý kurz ECB: kolik CNY je za 1 EUR."""
+    rows: list[tuple[str, float]] = []
+    for match in re.finditer(
+        r"time=['\"](\d{4}-\d{2}-\d{2})['\"](.*?)(?=time=['\"]|\Z)",
+        text or "",
+        flags=re.S,
+    ):
+        rate = re.search(
+            r"currency=['\"]CNY['\"]\s+rate=['\"]([0-9.]+)['\"]",
+            match.group(2),
+        )
+        if not rate:
+            continue
+        try:
+            value = float(rate.group(1))
+        except ValueError:
+            continue
+        if value > 0:
+            rows.append((match.group(1), value))
+    return rows
+
+
+def _read_eurcny_csv() -> pd.DataFrame:
+    """Uložená historie. Chybějící soubor vrátí prázdný rámec, nevyhodí chybu."""
+    empty = pd.DataFrame(columns=["Date", *_EURCNY_COLUMNS])
+    path = Path(_EURCNY_CSV)
+    if not path.exists():
+        return empty
+    try:
+        frame = pd.read_csv(path)
+    except Exception:
+        return empty
+    if "Date" not in frame.columns:
+        return empty
+    frame["Date"] = pd.to_datetime(frame["Date"], errors="coerce").dt.tz_localize(None).dt.normalize()
+    frame = frame.dropna(subset=["Date"])
+    for col in _EURCNY_COLUMNS:
+        if col not in frame.columns:
+            frame[col] = pd.NA
+        frame[col] = pd.to_numeric(frame[col], errors="coerce")
+    return (
+        frame[["Date", *_EURCNY_COLUMNS]]
+        .drop_duplicates(subset=["Date"], keep="last")
+        .sort_values("Date")
+        .reset_index(drop=True)
     )
-    merged = merged[merged["cny_usd"] > 0]
-    if merged.empty:
+
+
+def _overlay_eurcny(frame: pd.DataFrame, rows: list[tuple[str, float]], column: str) -> pd.DataFrame:
+    """Doplní kurz ke dni. Existující den aktualizuje, ostatní dny nechá."""
+    if not rows:
+        return frame
+    extra = pd.DataFrame(rows, columns=["Date", column])
+    extra["Date"] = pd.to_datetime(extra["Date"], errors="coerce").dt.tz_localize(None).dt.normalize()
+    extra[column] = pd.to_numeric(extra[column], errors="coerce")
+    extra = extra.dropna(subset=["Date", column])
+    extra = extra[extra[column] > 0].drop_duplicates(subset=["Date"], keep="last")
+    if extra.empty:
+        return frame
+    base = frame.copy()
+    if base.empty:
+        out = extra
+    else:
+        out = base.merge(extra, on="Date", how="outer", suffixes=("", "_new"))
+        fresh = out[f"{column}_new"]
+        out[column] = fresh.where(fresh.notna(), out[column])
+        out = out.drop(columns=[f"{column}_new"])
+    for col in _EURCNY_COLUMNS:
+        if col not in out.columns:
+            out[col] = pd.NA
+    return out[["Date", *_EURCNY_COLUMNS]].sort_values("Date").reset_index(drop=True)
+
+
+def _fetch_ecb_cny_rows(url: str, timeout: int = 20) -> list[tuple[str, float]]:
+    resp = requests.get(url, timeout=timeout)
+    resp.raise_for_status()
+    return _ecb_cny_from_xml(resp.text)
+
+
+def _fetch_cfets_recent_rows(days: int = 21) -> list[tuple[str, float]]:
+    """Čínský střed EUR/CNY za poslední dny. Při výpadku vrátí prázdný seznam."""
+    end = now_prague().date()
+    start = end - timedelta(days=days)
+    try:
+        resp = requests.post(
+            _CFETS_EURCNY_URL,
+            headers={
+                "User-Agent": (
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+                ),
+                "Referer": "https://www.chinamoney.com.cn/chinese/bkccpr/index.html?tab=2",
+                "Origin": "https://www.chinamoney.com.cn",
+            },
+            data={
+                "startDate": start.isoformat(),
+                "endDate": end.isoformat(),
+                "pageNum": "1",
+                "pageSize": "40",
+                "currency": "EUR/CNY",
+            },
+            timeout=12,
+        )
+        resp.raise_for_status()
+        payload = resp.json()
+    except Exception:
+        return []
+    data = payload.get("data") or {}
+    head = data.get("head") or []
+    search = data.get("searchlist") or []
+    if search == ["EUR/CNY"]:
+        idx = 0
+    elif "EUR/CNY" in head:
+        idx = head.index("EUR/CNY")
+    else:
+        idx = 0
+    rows: list[tuple[str, float]] = []
+    for rec in payload.get("records") or []:
+        vals = rec.get("values") or []
+        if idx >= len(vals):
+            continue
+        try:
+            value = float(str(vals[idx]).replace(",", ""))
+        except (TypeError, ValueError):
+            continue
+        day = str(rec.get("date") or "")[:10]
+        if value > 0 and day:
+            rows.append((day, value))
+    return rows
+
+
+def _eurcny_csv_token() -> str:
+    path = Path(_EURCNY_CSV)
+    if not path.exists():
+        return "0"
+    stat = path.stat()
+    return f"{stat.st_mtime_ns}:{stat.st_size}"
+
+
+@st.cache_data(ttl=CACHE_TTL, show_spinner=False)
+def _load_eurcny_cached(token: str) -> pd.DataFrame:
+    """Soubor plus dnešní ECB a čínský střed. Neúspěch živého zdroje soubor nesmaže."""
+    del token  # jen klíč cache, ať se po uložení nového dne načte znovu
+    frame = _read_eurcny_csv()
+    try:
+        frame = _overlay_eurcny(frame, _fetch_ecb_cny_rows(_ECB_DAILY_XML), "ECB")
+    except Exception:
+        pass
+    frame = _overlay_eurcny(frame, _fetch_cfets_recent_rows(), "CFETS")
+    ecb_count = int(pd.to_numeric(frame["ECB"], errors="coerce").notna().sum()) if not frame.empty else 0
+    if ecb_count < 30:
+        try:
+            frame = _overlay_eurcny(frame, _fetch_ecb_cny_rows(_ECB_RECENT_XML, timeout=30), "ECB")
+        except Exception:
+            pass
+    if frame.empty or not any(int(pd.to_numeric(frame[col], errors="coerce").notna().sum()) for col in _EURCNY_COLUMNS):
+        raise RuntimeError("EUR/CNY")
+    return frame
+
+
+def load_eurcny_history() -> tuple[pd.DataFrame | None, bool]:
+    """
+    Historie EUR/CNY a příznak, že už leží v uloženém souboru.
+    Druhá hodnota je False, když je k dispozici jen krátká živá řada ECB.
+    """
+    stored = _read_eurcny_csv()
+    long_archive = (
+        not stored.empty
+        and int(pd.to_numeric(stored["ECB"], errors="coerce").notna().sum()) >= 30
+    )
+    try:
+        frame = _load_eurcny_cached(_eurcny_csv_token())
+    except Exception:
+        frame = stored
+    if frame is None or frame.empty:
         return None, False
-    merged["Close"] = merged["eur_usd"] / merged["cny_usd"]
-    return merged[["Date", "Close"]].copy(), True
+    cnb = fetch_cnb_rates()
+    cross = cnb_cross("EUR", "CNY", cnb)
+    cnb_day = _parse_cnb_date(str((cnb or {}).get("_date") or ""))
+    if cross and cnb_day:
+        frame = _overlay_eurcny(frame, [(cnb_day.isoformat(), float(cross))], "CNB")
+    return frame, long_archive
 
 
-def fetch_eur_cny_history(period: str = "3mo") -> tuple[pd.DataFrame | None, bool]:
-    """Historie EUR/CNY oříznutá podle globálního období."""
-    full, derived = _eur_cny_history_full()
-    return filter_history_by_period(full), derived
+def _eurcny_last(frame: pd.DataFrame | None, column: str) -> tuple[float | None, pd.Timestamp | None]:
+    if frame is None or frame.empty or column not in frame.columns:
+        return None, None
+    rows = frame.dropna(subset=[column]).sort_values("Date")
+    if rows.empty:
+        return None, None
+    return float(rows.iloc[-1][column]), pd.Timestamp(rows.iloc[-1]["Date"])
+
+
+def _eurcny_close_frame(frame: pd.DataFrame | None) -> pd.DataFrame | None:
+    if frame is None or frame.empty or "ECB" not in frame.columns:
+        return None
+    out = frame.loc[frame["ECB"].notna(), ["Date", "ECB"]].rename(columns={"ECB": "Close"})
+    return out if not out.empty else None
+
+
+def _eurcny_gap_pct(frame: pd.DataFrame | None) -> float | None:
+    """Rozdíl čínského středu a ECB ve stejný den, v procentech ECB."""
+    if frame is None or frame.empty:
+        return None
+    both = frame.dropna(subset=["ECB", "CFETS"])
+    if both.empty:
+        return None
+    row = both.sort_values("Date").iloc[-1]
+    day = pd.Timestamp(row["Date"]).normalize()
+    today = pd.Timestamp(now_prague().date())
+    if day < today - pd.Timedelta(days=6):
+        return None
+    ecb = float(row["ECB"])
+    if ecb == 0:
+        return None
+    return (float(row["CFETS"]) / ecb - 1.0) * 100.0
+
+
+def _fmt_fx_day(day: pd.Timestamp | None) -> str:
+    if day is None or pd.isna(day):
+        return ""
+    return pd.Timestamp(day).strftime("%d.%m.%Y")
 
 
 _FX_SPARK_DAYS = 30
@@ -2887,6 +3090,9 @@ def _fx_series_tail(kind: str, n: int = _FX_SPARK_DAYS) -> list[float]:
             if not merged.empty:
                 merged["Close"] = merged["cny"] / merged["eur"]
                 df = merged[["Date", "Close"]]
+    elif kind == "eurcny":
+        hist, _long = load_eurcny_history()
+        df = _eurcny_close_frame(hist)
     if df is None or df.empty or "Close" not in df.columns:
         return []
     s = pd.to_numeric(df["Close"], errors="coerce").dropna()
@@ -4208,6 +4414,8 @@ def _collect_move_alerts(
     cu_spread_pct: float | None,
     brent_day_pct: float | None,
     eur_7d: float | None,
+    eurcny_7d: float | None = None,
+    eurcny_gap: float | None = None,
 ) -> list[tuple[str, str, str]]:
     """Pohyby trhu nad prahem — jen veřejné indexy."""
     alerts: list[tuple[str, str, str]] = []
@@ -4252,6 +4460,21 @@ def _collect_move_alerts(
             "warning",
             f"EUR/CZK 7D {eur_7d:+.1f} %",
             f"Práh ±{_ALERT_EURCZK_7D_PCT:.1f} % (Yahoo EURCZK=X).",
+        ))
+
+    if eurcny_7d is not None and abs(eurcny_7d) >= _ALERT_EURCNY_7D_PCT:
+        smer = "víc jüanů za euro" if eurcny_7d > 0 else "míň jüanů za euro"
+        alerts.append((
+            "warning",
+            f"EUR/CNY 7D {eurcny_7d:+.1f} %",
+            f"{smer}. Práh ±{_ALERT_EURCNY_7D_PCT:.1f} % (ECB).",
+        ))
+
+    if eurcny_gap is not None and abs(eurcny_gap) >= _ALERT_EURCNY_GAP_PCT:
+        alerts.append((
+            "warning",
+            f"EUR/CNY ECB a Čína se liší o {abs(eurcny_gap):.2f} %",
+            f"Stejný den. Práh ±{_ALERT_EURCNY_GAP_PCT:.1f} %.",
         ))
 
     rsi_cu = _metal_rsi_value("copper")
@@ -4310,6 +4533,9 @@ def render_morning_briefing() -> None:
     eur_info = (cnb or {}).get("EUR")
     usd_info = (cnb or {}).get("USD")
     eur_7d = _close_trend_pct(_yf_history("EURCZK=X"), 7)
+    eurcny_frame, _eurcny_long = load_eurcny_history()
+    eurcny_7d = _close_trend_pct(_eurcny_close_frame(eurcny_frame), 7)
+    eurcny_gap = _eurcny_gap_pct(eurcny_frame)
 
     def _tile_state(ok: bool, warn: bool = False) -> str:
         if not ok:
@@ -4335,7 +4561,9 @@ def render_morning_briefing() -> None:
 
     stale = _robot_stale_bdays()
     health = _collect_health_alerts(wm_data, cnb, oil)
-    moves = _collect_move_alerts(cu_7d, al_7d, cu_spread, brent_day, eur_7d)
+    moves = _collect_move_alerts(
+        cu_7d, al_7d, cu_spread, brent_day, eur_7d, eurcny_7d, eurcny_gap,
+    )
     has_error = any(k == "error" for k, _, _ in health)
 
     tiles = [
@@ -4418,7 +4646,8 @@ def render_morning_briefing() -> None:
                 t("Zdroje v pořádku"),
                 "Westmetall, ČNB i robot odpovídají. Žádný pohyb nad prahem "
                 f"(Cu/Al 7D ±{_ALERT_METAL_7D_PCT:.0f} %, Čína vs LME "
-                f"{_ALERT_CHINA_CHEAP_PCT:.0f}…+{_ALERT_CHINA_RICH_PCT:.0f} %).",
+                f"{_ALERT_CHINA_CHEAP_PCT:.0f}…+{_ALERT_CHINA_RICH_PCT:.0f} %, "
+                f"EUR/CNY 7D ±{_ALERT_EURCNY_7D_PCT:.0f} %).",
             ),
             unsafe_allow_html=True,
         )
@@ -5793,6 +6022,7 @@ def render_metals() -> None:
     # ── CCMN vs LME spread — na závěr sekce ──────────────────────────────────
     st.markdown("<br>", unsafe_allow_html=True)
     _render_ccmn_spreads(wm_data)
+    _render_eurcny_for_metals()
 
     st.markdown('<div class="section-divider"></div>', unsafe_allow_html=True)
 
@@ -5868,6 +6098,153 @@ def _render_ccmn_spreads(wm_data: dict | None) -> None:
             _render_ccmn_spread_item(metal_key, metal_name, wm_data)
 
 
+def _eurcny_sentence(move: float | None, gap: float | None) -> str:
+    """Jedna věta k pohybu jüanu vůči euru. Bez pokynu k nákupu."""
+    bits: list[str] = []
+    if move is None:
+        bits.append("Pohyb za 7 dní teď nejde spočítat.")
+    elif move >= 0.15:
+        bits.append(
+            f"Za 7 dní je za euro víc jüanů ({move:+.1f} %). "
+            "Při ceně v eurech je na tom dodavatelka líp."
+        )
+    elif move <= -0.15:
+        bits.append(
+            f"Za 7 dní je za euro míň jüanů ({move:+.1f} %). "
+            "Další nabídka v eurech půjde spíš nahoru."
+        )
+    else:
+        bits.append(f"Za 7 dní se kurz skoro nehnul ({move:+.1f} %).")
+    if gap is not None and abs(gap) >= _ALERT_EURCNY_GAP_PCT:
+        bits.append(
+            f"Evropský kurz a čínský střed se ten den liší o {abs(gap):.2f} %."
+        )
+    return " ".join(bits)
+
+
+def _render_eurcny_chart(title: str, *, allow_full: bool) -> None:
+    """Graf jüanů za euro. ECB je hlavní řada, čínský střed a český lístek vedle."""
+    frame, long_archive = load_eurcny_history()
+    show_all = False
+    if allow_full:
+        show_all = st.checkbox(
+            "Zobrazit celou uloženou historii",
+            key="eurcny_show_all",
+        )
+    if frame is None or frame.empty:
+        st.markdown(
+            '<div class="error-box">Graf EUR/CNY — data nedostupná</div>',
+            unsafe_allow_html=True,
+        )
+        return
+    work = frame.copy()
+    work["Close"] = work["ECB"]
+    if not show_all:
+        work = filter_history_by_period(work)
+    if work is None or work.empty or int(work["Close"].notna().sum()) < 2:
+        st.markdown(
+            '<div class="error-box">Graf EUR/CNY — v tomhle období chybí řada ECB</div>',
+            unsafe_allow_html=True,
+        )
+        return
+    traces = []
+    for column, name, color, dash in (
+        ("CFETS", "Čínský střed", "#F0565E", "solid"),
+        ("CNB", "Český lístek", "#94A3B8", "dot"),
+    ):
+        if column not in work.columns:
+            continue
+        series = pd.to_numeric(work[column], errors="coerce")
+        if int(series.notna().sum()) < 2:
+            continue
+        traces.append({
+            "y": series.tolist(),
+            "name": name,
+            "color": color,
+            "dash": dash,
+            "width": 1.6,
+        })
+    fig = interactive_line_chart(
+        work,
+        title,
+        "#f59e0b",
+        "CNY",
+        extra_traces=traces or None,
+        show_legend=bool(traces),
+        tight_yaxis=True,
+    )
+    if fig:
+        _show_plotly(fig)
+    first = pd.Timestamp(frame["Date"].min())
+    last = pd.Timestamp(frame["Date"].max())
+    stored = "Uložená historie" if long_archive else "Zatím jen krátká řada ECB"
+    scope = "celá uložená historie" if show_all else "zvolené období"
+    st.caption(
+        f"{stored} od {_fmt_fx_day(first)} do {_fmt_fx_day(last)}. "
+        f"Graf teď ukazuje {scope}. Staré dny se nemažou."
+    )
+
+
+def _render_eurcny_for_metals() -> None:
+    """EUR/CNY hned u spreadu CCMN vs LME. Stejný kurz platí pro měď i hliník."""
+    frame, _long = load_eurcny_history()
+    st.markdown("<br>", unsafe_allow_html=True)
+    st.markdown(
+        "<div style='margin-bottom:8px;'>"
+        "<span style='font-family:Inter, system-ui, sans-serif;font-size:0.7rem;font-weight:700;"
+        "color:#8D99AB;text-transform:uppercase;letter-spacing:1px;'>"
+        "EUR/CNY — jüany za euro, u CCMN vs LME</span></div>",
+        unsafe_allow_html=True,
+    )
+    st.caption(
+        "CCMN mědi a hliníku je v jüanech, solární nabídka v eurech. "
+        "Spread výš se do dolarů přepočítává lístkem ČNB. "
+        "Tady je kurz, který vidí dodavatelka: kolik jüanů dostane za jedno euro."
+    )
+    ecb, ecb_day = _eurcny_last(frame, "ECB")
+    cfets, cfets_day = _eurcny_last(frame, "CFETS")
+    cnb_rate, cnb_day = _eurcny_last(frame, "CNB")
+    move = _close_trend_pct(_eurcny_close_frame(frame), 7)
+    gap = _eurcny_gap_pct(frame)
+    cards = (
+        ("ECB", ecb, ecb_day, "Evropský referenční"),
+        ("Čínský střed", cfets, cfets_day, "To vidí továrna ráno"),
+        ("Český lístek", cnb_rate, cnb_day, "Přes korunu"),
+    )
+    cols = st.columns(3)
+    for col, (label, value, day, unit) in zip(cols, cards):
+        with col:
+            if value:
+                delta = move if label == "ECB" else None
+                st.markdown(
+                    metric_card(
+                        label,
+                        f"{value:.4f}",
+                        f"{unit} · {_fmt_fx_day(day)}".strip(" ·"),
+                        delta=delta,
+                        delta_suffix=" % / 7D",
+                        card_class="card-cny fx-compact",
+                    ),
+                    unsafe_allow_html=True,
+                )
+            else:
+                st.markdown(
+                    error_card(label, "card-cny fx-compact", "Data nedostupná"),
+                    unsafe_allow_html=True,
+                )
+    sentence = _eurcny_sentence(move, gap)
+    hot = (
+        (move is not None and abs(move) >= _ALERT_EURCNY_7D_PCT)
+        or (gap is not None and abs(gap) >= _ALERT_EURCNY_GAP_PCT)
+    )
+    if hot:
+        st.warning(sentence)
+    else:
+        st.caption(sentence)
+    period_lbl = get_chart_period_label()
+    _render_eurcny_chart(f"EUR/CNY — {period_lbl}", allow_full=True)
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 #  SEKCE 2: MĚNY (FX)
 # ──────────────────────────────────────────────────────────────────────────────
@@ -5897,6 +6274,7 @@ def render_fx() -> None:
 
     period = get_chart_period()
     period_lbl = get_chart_period_label()
+    eurcny_fx_frame, _eurcny_fx_long = load_eurcny_history()
 
     fx_cards = [
         ("USD", "CZK", "USD/CZK", "Americký dolar", "card-usd", "usd"),
@@ -5904,13 +6282,22 @@ def render_fx() -> None:
         ("CNY", "CZK", "CNY/CZK", "Čínský jüan", "card-cny", "cny"),
         ("EUR", "USD", "EUR/USD", "Euro / USD", "card-eur", "eurusd"),
         ("USD", "EUR", "USD/EUR", "Dolar / Euro", "card-usd", "usdeur"),
-        ("CNY", "EUR", "CNY/EUR", "Jüan / Euro", "card-cny", "cnyeur"),
+        ("EUR", "CNY", "EUR/CNY", "Jüanů za 1 euro", "card-cny", "eurcny"),
     ]
     for row in (fx_cards[:3], fx_cards[3:]):
         cols = st.columns(3)
         for spec, col in zip(row, cols):
             base, quote, pair, subtitle, cls, spark_kind = spec
-            value = cnb_cross(base, quote, cnb)
+            if pair == "EUR/CNY":
+                ecb_now, ecb_day = _eurcny_last(eurcny_fx_frame, "ECB")
+                if ecb_now:
+                    value = ecb_now
+                    subtitle = f"ECB {_fmt_fx_day(ecb_day)}".strip()
+                else:
+                    value = cnb_cross("EUR", "CNY", cnb)
+                    subtitle = "přes lístek ČNB"
+            else:
+                value = cnb_cross(base, quote, cnb)
             with col:
                 if value:
                     st.markdown(
@@ -5924,8 +6311,9 @@ def render_fx() -> None:
                         unsafe_allow_html=True,
                     )
                 else:
+                    missing = "Data nedostupná" if pair == "EUR/CNY" else "Data nedostupná · ČNB"
                     st.markdown(
-                        error_card(pair, f"{cls} fx-compact", "Data nedostupná · ČNB"),
+                        error_card(pair, f"{cls} fx-compact", missing),
                         unsafe_allow_html=True,
                     )
 
@@ -5952,14 +6340,13 @@ def render_fx() -> None:
             elif kind == "usd":
                 hist = fetch_fx_history("USDCZK=X", period)
             elif kind == "eurcny":
-                hist, derived = fetch_eur_cny_history(period)
+                _render_eurcny_chart(f"EUR/CNY — {period_lbl}", allow_full=False)
+                continue
             else:
                 hist = fetch_fx_history("EURUSD=X", period)
             if hist is not None and not hist.empty:
                 if kind == "cny" and derived:
                     sub = " · odvozeno USDCZK×CNYUSD"
-                elif kind == "eurcny" and derived:
-                    sub = " · odvozeno EURUSD÷CNYUSD"
                 else:
                     sub = ""
                 fig = interactive_line_chart(

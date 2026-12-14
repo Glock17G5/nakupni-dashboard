@@ -249,6 +249,263 @@ def _dispatch_alerts(alerts):
         )
 
 
+# EUR/CNY (jüanů za 1 euro). Soubor se jen doplňuje, staré dny se nemažou.
+_EURCNY_CSV = "eurcny_history.csv"
+_ECB_DAILY_XML = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
+_ECB_HIST_XML = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.xml"
+_CFETS_URL = "https://www.chinamoney.com.cn/ags/ms/cm-u-bk-ccpr/CcprHisNew"
+_CNB_DAILY_TXT = (
+    "https://www.cnb.cz/cs/financni-trhy/devizovy-trh/"
+    "kurzy-devizoveho-trhu/kurzy-devizoveho-trhu/denni_kurz.txt"
+)
+_CNB_YEAR_TXT = (
+    "https://www.cnb.cz/cs/financni-trhy/devizovy-trh/"
+    "kurzy-devizoveho-trhu/kurzy-devizoveho-trhu/rok.txt?rok={year}"
+)
+_EURCNY_COLS = ("ECB", "CFETS", "CNB")
+
+
+def _ecb_cny_from_xml(text):
+    rows = []
+    for match in re.finditer(
+        r"time=['\"](\d{4}-\d{2}-\d{2})['\"](.*?)(?=time=['\"]|\Z)",
+        text or "",
+        flags=re.S,
+    ):
+        rate = re.search(
+            r"currency=['\"]CNY['\"]\s+rate=['\"]([0-9.]+)['\"]",
+            match.group(2),
+        )
+        if not rate:
+            continue
+        try:
+            value = float(rate.group(1))
+        except ValueError:
+            continue
+        if value > 0:
+            rows.append((match.group(1), value))
+    return rows
+
+
+def _fetch_ecb_cny(url, timeout=60):
+    resp = requests.get(url, timeout=timeout)
+    resp.raise_for_status()
+    return _ecb_cny_from_xml(resp.text)
+
+
+def _fetch_cfets_eur_cny(start, end):
+    headers = {
+        "User-Agent": CCMN_UA["User-Agent"],
+        "Referer": "https://www.chinamoney.com.cn/chinese/bkccpr/index.html?tab=2",
+        "Origin": "https://www.chinamoney.com.cn",
+    }
+    rows = []
+    page = 1
+    while page <= 20:
+        resp = requests.post(
+            _CFETS_URL,
+            headers=headers,
+            data={
+                "startDate": start,
+                "endDate": end,
+                "pageNum": str(page),
+                "pageSize": "300",
+                "currency": "EUR/CNY",
+            },
+            timeout=30,
+        )
+        resp.raise_for_status()
+        payload = resp.json()
+        data = payload.get("data") or {}
+        head = data.get("head") or []
+        search = data.get("searchlist") or []
+        if search == ["EUR/CNY"]:
+            idx = 0
+        elif "EUR/CNY" in head:
+            idx = head.index("EUR/CNY")
+        else:
+            idx = 0
+        records = payload.get("records") or []
+        if not records:
+            break
+        for rec in records:
+            vals = rec.get("values") or []
+            if idx >= len(vals):
+                continue
+            try:
+                value = float(str(vals[idx]).replace(",", ""))
+            except (TypeError, ValueError):
+                continue
+            day = str(rec.get("date") or "")[:10]
+            if value > 0 and day:
+                rows.append((day, value))
+        pages = int(data.get("pageTotal") or 1)
+        if page >= pages:
+            break
+        page += 1
+    return rows
+
+
+def _cnb_eur_cny_from_daily(text):
+    lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
+    if len(lines) < 3:
+        return None
+    try:
+        day = datetime.strptime(lines[0].split("#")[0].strip(), "%d.%m.%Y").strftime("%Y-%m-%d")
+    except ValueError:
+        return None
+    rates = {}
+    for line in lines[2:]:
+        parts = line.split("|")
+        if len(parts) != 5:
+            continue
+        code = parts[3].strip().upper()
+        if code not in ("EUR", "CNY"):
+            continue
+        amount = int(parts[2])
+        rates[code] = float(parts[4].replace(",", ".")) / amount
+    if not rates.get("EUR") or not rates.get("CNY"):
+        return None
+    return day, rates["EUR"] / rates["CNY"]
+
+
+def _cnb_eur_cny_year(year):
+    resp = requests.get(_CNB_YEAR_TXT.format(year=int(year)), timeout=30)
+    resp.raise_for_status()
+    resp.encoding = "utf-8"
+    lines = [line.strip() for line in resp.text.splitlines() if line.strip()]
+    if len(lines) < 2 or not lines[0].lower().startswith("datum"):
+        return []
+    headers = [part.strip() for part in lines[0].split("|")]
+
+    def column_for(code):
+        for index, header in enumerate(headers):
+            found = re.fullmatch(rf"(\d+)\s+{code}", header, re.I)
+            if found:
+                amount = int(found.group(1)) or 1
+                return index, amount
+        return None
+
+    eur_col = column_for("EUR")
+    cny_col = column_for("CNY")
+    if not eur_col or not cny_col:
+        return []
+    rows = []
+    for line in lines[1:]:
+        parts = line.split("|")
+        if len(parts) <= max(eur_col[0], cny_col[0]):
+            continue
+        try:
+            day = datetime.strptime(parts[0].strip(), "%d.%m.%Y").strftime("%Y-%m-%d")
+            eur = float(parts[eur_col[0]].replace(" ", "").replace(",", ".")) / eur_col[1]
+            cny = float(parts[cny_col[0]].replace(" ", "").replace(",", ".")) / cny_col[1]
+        except (ValueError, IndexError, ZeroDivisionError):
+            continue
+        if eur > 0 and cny > 0:
+            rows.append((day, eur / cny))
+    return rows
+
+
+def _load_eurcny_store():
+    store = {}
+    if not os.path.exists(_EURCNY_CSV):
+        return store
+    frame = pd.read_csv(_EURCNY_CSV, dtype={"Date": str})
+    for _, row in frame.iterrows():
+        day = str(row.get("Date") or "")[:10]
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+            continue
+        cell = store.setdefault(day, {})
+        for col in _EURCNY_COLS:
+            try:
+                value = float(row.get(col))
+            except (TypeError, ValueError):
+                continue
+            if value > 0:
+                cell[col] = value
+    return store
+
+
+def _put_eurcny(store, rows, column):
+    for day, value in rows:
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            continue
+        if number > 0 and day:
+            store.setdefault(str(day)[:10], {})[column] = number
+
+
+def _count_eurcny(store, column):
+    return sum(1 for cell in store.values() if cell.get(column))
+
+
+def _save_eurcny_store(store):
+    rows = []
+    for day in sorted(store):
+        cell = store[day]
+        if not any(cell.get(col) for col in _EURCNY_COLS):
+            continue
+        rows.append({
+            "Date": day,
+            "ECB": cell.get("ECB"),
+            "CFETS": cell.get("CFETS"),
+            "CNB": cell.get("CNB"),
+        })
+    frame = pd.DataFrame(rows, columns=["Date", "ECB", "CFETS", "CNB"])
+    frame.to_csv(_EURCNY_CSV, index=False, float_format="%.6f", lineterminator="\n")
+    print(f"EUR/CNY historie: {len(frame)} dnu, soubor se jen doplnil.")
+    return len(frame)
+
+
+def update_eurcny_history():
+    """Doplní ECB, čínský střed a český lístek. Staré řádky nemaže."""
+    store = _load_eurcny_store()
+    today = datetime.now().strftime("%Y-%m-%d")
+    year_now = datetime.now().year
+
+    try:
+        if _count_eurcny(store, "ECB") < 200:
+            print("EUR/CNY: doplňuji celou historii ECB...")
+            _put_eurcny(store, _fetch_ecb_cny(_ECB_HIST_XML), "ECB")
+        else:
+            _put_eurcny(store, _fetch_ecb_cny(_ECB_DAILY_XML, timeout=30), "ECB")
+    except Exception as exc:
+        print(f"EUR/CNY ECB chyba: {exc}")
+
+    try:
+        if _count_eurcny(store, "CFETS") < 200:
+            print("EUR/CNY: doplňuji čínský střed...")
+            for year in range(2010, year_now + 1):
+                end = today if year == year_now else f"{year}-12-31"
+                _put_eurcny(store, _fetch_cfets_eur_cny(f"{year}-01-01", end), "CFETS")
+        else:
+            start = (datetime.now() - pd.Timedelta(days=21)).strftime("%Y-%m-%d")
+            _put_eurcny(store, _fetch_cfets_eur_cny(start, today), "CFETS")
+    except Exception as exc:
+        print(f"EUR/CNY čínský střed chyba: {exc}")
+
+    try:
+        if _count_eurcny(store, "CNB") < 200:
+            print("EUR/CNY: doplňuji český lístek...")
+            for year in range(2005, year_now + 1):
+                _put_eurcny(store, _cnb_eur_cny_year(year), "CNB")
+        else:
+            resp = requests.get(_CNB_DAILY_TXT, timeout=20)
+            resp.raise_for_status()
+            resp.encoding = "utf-8"
+            point = _cnb_eur_cny_from_daily(resp.text)
+            if point:
+                _put_eurcny(store, [point], "CNB")
+    except Exception as exc:
+        print(f"EUR/CNY ČNB chyba: {exc}")
+
+    if not store:
+        print("EUR/CNY: nic nového, historie beze změny.")
+        return 0
+    return _save_eurcny_store(store)
+
+
 def main():
     print("Startuji datoveho robota...")
     data = {"ccmn": {}, "yf_spot": {}, "_ts": datetime.now().strftime("%Y-%m-%d %H:%M")}
@@ -310,6 +567,12 @@ def main():
         df = pd.DataFrame(hist_dict)
         df.index.name = "Date"
         df.to_csv("robot_history.csv")
+
+    print("Ukládám historii EUR/CNY...")
+    try:
+        update_eurcny_history()
+    except Exception as exc:
+        print(f"EUR/CNY historie chyba: {exc}")
 
     health = {
         "ccmn_copper": data["ccmn"].get("copper") is not None,
