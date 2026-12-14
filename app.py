@@ -3901,6 +3901,69 @@ def _render_metal_history_with_tabs(
         )
 
 
+def _chart_table_selected(key: str) -> bool:
+    """Stejný přepínač jako u mědi a hliníku. True = tabulka."""
+    view = st.segmented_control(
+        "Zobrazení",
+        options=["📈 Graf", "🗄️ Tabulka dat"],
+        default="📈 Graf",
+        key=key,
+        label_visibility="collapsed",
+    )
+    return view == "🗄️ Tabulka dat"
+
+
+def _show_series_table(
+    frame: pd.DataFrame | None,
+    columns: list[tuple[str, str, int]],
+) -> None:
+    """Tabulka ke grafu. Nejnovější den nahoře. columns: (sloupec, název, desetinná místa)."""
+    if frame is None or frame.empty or "Date" not in frame.columns:
+        st.caption("Tabulka je prázdná.")
+        return
+    out = frame.copy()
+    out["Date"] = pd.to_datetime(out["Date"], errors="coerce")
+    out = out.dropna(subset=["Date"]).sort_values("Date", ascending=False)
+    show = pd.DataFrame({"Datum": out["Date"].dt.strftime("%d.%m.%Y")})
+    col_config = {"Datum": st.column_config.TextColumn("Datum", width="medium")}
+    for source, label, decimals in columns:
+        if source not in out.columns:
+            continue
+        show[label] = [
+            format_num(value, decimals) if pd.notna(value) else ""
+            for value in out[source]
+        ]
+        col_config[label] = st.column_config.TextColumn(label, width="medium")
+    if len(show.columns) <= 1:
+        st.caption("Tabulka je prázdná.")
+        return
+    st.dataframe(
+        show,
+        use_container_width=True,
+        hide_index=True,
+        column_config=col_config,
+    )
+
+
+def _render_chart_or_table(
+    fig: go.Figure | None,
+    frame: pd.DataFrame | None,
+    columns: list[tuple[str, str, int]],
+    key: str,
+) -> None:
+    """Graf, nebo tabulka stejných čísel."""
+    if _chart_table_selected(key):
+        _show_series_table(frame, columns)
+        return
+    if fig is not None:
+        _show_plotly(fig)
+        return
+    st.markdown(
+        '<div class="error-box">Graf nelze vykreslit</div>',
+        unsafe_allow_html=True,
+    )
+
+
 def interactive_line_chart(
     df: pd.DataFrame,
     title: str,
@@ -4913,7 +4976,16 @@ def _render_metal_correlation(cfg: dict, robot: pd.DataFrame, period_lbl: str) -
                 autorange=False,
             ),
         )
-        _show_plotly(fig)
+        _render_chart_or_table(
+            fig,
+            merged,
+            [
+                ("Close", f"{cfg['lme_name']} (USD/t)", 2),
+                ("Proxy_USD", proxy_label, 2),
+                ("Spread_pct", "Rozdíl (%)", 2),
+            ],
+            f"chart_view_corr_{cfg['wm_key']}",
+        )
         st.caption(
             f"{who} proti LME: teď {_signed_pct(float(spread.iloc[-1]))} · "
             f"průměr {_signed_pct(float(spread.mean()))} · "
@@ -5227,6 +5299,48 @@ def _forecast_direction(end_price: float, last_price: float) -> str:
 _DIR_WORDS = {"up": "růst 📈", "down": "pokles 📉", "flat": "stagnaci ➡️"}
 
 
+def _forecast_table_frame(hist: pd.DataFrame, fc: dict) -> pd.DataFrame:
+    """Historie a projekce v jedné tabulce. Budoucí dny nemají sloupec historie."""
+    tail = hist.tail(60).copy()
+    tail["Date"] = pd.to_datetime(tail["Date"])
+    rows: list[dict] = []
+    for _, row in tail.iterrows():
+        rows.append({"Date": row["Date"], "Historie": row.get("Close")})
+    for index, day in enumerate(fc["dates"]):
+        rec: dict = {"Date": pd.Timestamp(day), "Historie": None}
+        for model_name, path in fc["models"].items():
+            if index < len(path):
+                rec[model_name] = path[index]
+        ensemble = fc.get("ensemble")
+        lo = fc.get("lo")
+        hi = fc.get("hi")
+        if ensemble is None:
+            ensemble = []
+        if lo is None:
+            lo = []
+        if hi is None:
+            hi = []
+        if index < len(ensemble):
+            rec["Souhrn"] = ensemble[index]
+        if index < len(lo):
+            rec["Dolní pásmo"] = lo[index]
+        if index < len(hi):
+            rec["Horní pásmo"] = hi[index]
+        rows.append(rec)
+    return pd.DataFrame(rows)
+
+
+def _forecast_table_columns(fc: dict, decimals: int) -> list[tuple[str, str, int]]:
+    columns = [("Historie", "Historie", decimals)]
+    columns.extend((name, name, decimals) for name in fc["models"])
+    columns.extend((
+        ("Souhrn", "Souhrn", decimals),
+        ("Dolní pásmo", "Dolní pásmo", decimals),
+        ("Horní pásmo", "Horní pásmo", decimals),
+    ))
+    return columns
+
+
 def _render_forecast_for_metal(
     name: str,
     color: str,
@@ -5257,7 +5371,12 @@ def _render_forecast_for_metal(
         hist, fc, f"{name} — projekce {_FORECAST_HORIZON} obch. dní",
         color, y_unit, decimals=decimals,
     )
-    _show_plotly(fig)
+    _render_chart_or_table(
+        fig,
+        _forecast_table_frame(hist, fc),
+        _forecast_table_columns(fc, decimals),
+        "chart_view_fc_" + "".join(ch.lower() if ch.isalnum() else "_" for ch in name)[:40],
+    )
 
     # Konsenzus: na čem se modely shodují?
     directions = {
@@ -6122,7 +6241,7 @@ def _eurcny_sentence(move: float | None, gap: float | None) -> str:
     return " ".join(bits)
 
 
-def _render_eurcny_chart(title: str, *, allow_full: bool) -> None:
+def _render_eurcny_chart(title: str, *, allow_full: bool, view_key: str) -> None:
     """Graf jüanů za euro. ECB je hlavní řada, čínský střed a český lístek vedle."""
     frame, long_archive = load_eurcny_history()
     show_all = False
@@ -6173,8 +6292,16 @@ def _render_eurcny_chart(title: str, *, allow_full: bool) -> None:
         show_legend=bool(traces),
         tight_yaxis=True,
     )
-    if fig:
-        _show_plotly(fig)
+    _render_chart_or_table(
+        fig,
+        work,
+        [
+            ("Close", "ECB", 4),
+            ("CFETS", "Čínský střed", 4),
+            ("CNB", "Český lístek", 4),
+        ],
+        view_key,
+    )
     first = pd.Timestamp(frame["Date"].min())
     last = pd.Timestamp(frame["Date"].max())
     stored = "Uložená historie" if long_archive else "Zatím jen krátká řada ECB"
@@ -6242,7 +6369,11 @@ def _render_eurcny_for_metals() -> None:
     else:
         st.caption(sentence)
     period_lbl = get_chart_period_label()
-    _render_eurcny_chart(f"EUR/CNY — {period_lbl}", allow_full=True)
+    _render_eurcny_chart(
+        f"EUR/CNY — {period_lbl}",
+        allow_full=True,
+        view_key="chart_view_eurcny_kovy",
+    )
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -6340,7 +6471,11 @@ def render_fx() -> None:
             elif kind == "usd":
                 hist = fetch_fx_history("USDCZK=X", period)
             elif kind == "eurcny":
-                _render_eurcny_chart(f"EUR/CNY — {period_lbl}", allow_full=False)
+                _render_eurcny_chart(
+                    f"EUR/CNY — {period_lbl}",
+                    allow_full=False,
+                    view_key="chart_view_eurcny_meny",
+                )
                 continue
             else:
                 hist = fetch_fx_history("EURUSD=X", period)
@@ -6356,8 +6491,12 @@ def render_fx() -> None:
                     unit,
                     tight_yaxis=True,
                 )
-                if fig:
-                    _show_plotly(fig)
+                _render_chart_or_table(
+                    fig,
+                    hist,
+                    [("Close", f"{pair} ({unit})", 4)],
+                    f"chart_view_fx_{kind}",
+                )
             else:
                 st.markdown(
                     f'<div class="error-box">Graf {pair} — data nedostupná (Yahoo)</div>',
@@ -6377,8 +6516,12 @@ def render_fx() -> None:
             "EUR",
             tight_yaxis=True,
         )
-        if fig_ue:
-            _show_plotly(fig_ue)
+        _render_chart_or_table(
+            fig_ue,
+            hist_ue,
+            [("Close", "USD/EUR", 4)],
+            "chart_view_fx_usdeur",
+        )
 
     st.markdown('<div class="section-divider"></div>', unsafe_allow_html=True)
 
@@ -6700,8 +6843,17 @@ def render_oil_plastics() -> None:
             "#f59e0b",
             320,
         )
-        if fig_oil:
-            _show_plotly(fig_oil)
+        if oil_plot is not None and not oil_plot.empty:
+            _render_chart_or_table(
+                fig_oil,
+                oil_plot,
+                [
+                    ("Close", f"Brent ({ccy_oil}/bbl)", 2),
+                    ("SMA20", "SMA 20d", 2),
+                    ("SMA50", "SMA 50d", 2),
+                ],
+                "chart_view_brent",
+            )
         else:
             st.markdown(
                 '<div class="error-box">Graf ropy momentálně nedostupný</div>',
@@ -12360,7 +12512,19 @@ def _render_domestic_price_breakdown(quote: dict) -> None:
         hoverlabel=_HOVER_LABEL,
     )
     st.markdown("**Rozpad ceny — fixní vs kilometrová složka**")
-    _show_plotly(fig, toolbar=False)
+    if _chart_table_selected("chart_view_domestic_price"):
+        price_rows = [
+            {
+                "Složka": name,
+                "CZK": format_num(val, 0),
+                "Podíl": f"{val / price * 100:.0f} %",
+            }
+            for name, val, _color in parts
+            if val > 0
+        ]
+        st.dataframe(pd.DataFrame(price_rows), use_container_width=True, hide_index=True)
+    else:
+        _show_plotly(fig, toolbar=False)
     fix_fee = float(quote.get("fix_fee", 0.0))
     km_part = float(quote.get("km_part", 0.0))
     st.caption(
