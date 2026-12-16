@@ -1230,6 +1230,41 @@ footer { visibility: hidden; }
     color: #8D99AB;
     margin: 2px 0 8px;
 }
+.st-key-nav_groups {
+    background: rgba(18, 23, 33, 0.72);
+    border: 1px solid #2C3442;
+    border-radius: 16px;
+    padding: 8px 12px 4px;
+    margin: 2px 0 14px;
+}
+[class*="st-key-nav_row_"] {
+    margin-bottom: 2px;
+}
+[class*="st-key-nav_row_"][data-testid="stVerticalBlock"],
+[class*="st-key-nav_row_"] [data-testid="stVerticalBlock"] {
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 8px !important;
+}
+[class*="st-key-nav_row_"] [data-testid="stElementContainer"] {
+    width: auto !important;
+    flex: 0 0 auto !important;
+}
+[class*="st-key-nav_row_"] .nakup-kicker {
+    margin: 0 6px 0 0;
+    min-width: 4.4rem;
+}
+[class*="st-key-nav_row_"] .stButton > button,
+[class*="st-key-nav_row_"] button[kind="primary"],
+[class*="st-key-nav_row_"] button[data-testid="baseButton-primary"] {
+    width: auto !important;
+    min-height: 34px !important;
+    padding: 0.28rem 0.9rem !important;
+    border-radius: 999px !important;
+    box-shadow: none !important;
+    white-space: nowrap !important;
+}
 .st-key-landed_transport_ccy,
 .st-key-landed_inland_eur_ccy {
     margin-top: 1.55rem;
@@ -1538,6 +1573,10 @@ p, span, label, .stMarkdown { color: #243140; }
 .info-box { color: #243140; }
 .info-box strong { color: #142033; }
 .nakup-kicker { color: #5C6B7E; }
+.st-key-nav_groups {
+    background: #F4F7FB;
+    border-color: #E1E6EE;
+}
 .success-box { color: #0E7A48; }
 .success-box strong { color: #0E7A48; }
 .warning-box { color: #7A4E00; }
@@ -14780,20 +14819,19 @@ def _render_section_nav(page_specs: list, page_key: str) -> str:
     if not isinstance(current, str) or current not in {label for label, _pid, _fn in page_specs}:
         current = page_specs[0][0]
         st.session_state[page_key] = current
+    row_keys = {"Trh": "nav_row_trh", "Práce": "nav_row_prace", "Provoz": "nav_row_provoz"}
     with st.container(key="nav_groups"):
-        columns = st.columns(3)
-        for column, (title, ids) in zip(columns, groups):
+        for title, ids in groups:
             labels = [by_id[page_id] for page_id in ids if page_id in by_id]
             if not labels:
                 continue
-            with column:
+            with st.container(key=row_keys[title]):
                 st.markdown(f'<div class="nakup-kicker">{title}</div>', unsafe_allow_html=True)
                 for label in labels:
                     if st.button(
                         label,
                         key=f"{page_key}__{label}",
                         type="primary" if label == current else "secondary",
-                        use_container_width=True,
                     ):
                         st.session_state[page_key] = label
                         st.rerun()
