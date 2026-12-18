@@ -5,49 +5,49 @@
   },
   "yf_spot": {
     "HRC=F": {
-      "price": 1414.0,
-      "prev": 1415.0,
-      "delta": -1.0,
-      "delta_pct": -0.071
+      "price": 1451.0,
+      "prev": 1414.0,
+      "delta": 37.0,
+      "delta_pct": 2.617
     },
     "BZ=F": {
-      "price": 86.889999,
+      "price": 88.07,
       "prev": 89.660004,
-      "delta": -2.770004,
-      "delta_pct": -3.089
+      "delta": -1.590004,
+      "delta_pct": -1.773
     },
     "CL=F": {
-      "price": 79.949997,
+      "price": 81.059998,
       "prev": 81.510002,
-      "delta": -1.560005,
-      "delta_pct": -1.914
+      "delta": -0.450005,
+      "delta_pct": -0.552
     },
     "EURUSD=X": {
-      "price": 1.071926,
+      "price": 1.06929,
       "prev": 1.067168,
-      "delta": 0.004759,
-      "delta_pct": 0.446
+      "delta": 0.002123,
+      "delta_pct": 0.199
     },
     "EURCZK=X": {
-      "price": 24.499001,
+      "price": 24.482201,
       "prev": 24.492399,
-      "delta": 0.006601,
-      "delta_pct": 0.027
+      "delta": -0.010199,
+      "delta_pct": -0.042
     },
     "HG=F": {
-      "price": 5.445,
+      "price": 5.4495,
       "prev": 5.4115,
-      "delta": 0.0335,
-      "delta_pct": 0.619
+      "delta": 0.038,
+      "delta_pct": 0.702
     },
     "ALI=F": {
-      "price": 2775.75,
+      "price": 2813.5,
       "prev": 2922.75,
-      "delta": -147.0,
-      "delta_pct": -5.03
+      "delta": -109.25,
+      "delta_pct": -3.738
     }
   },
-  "_ts": "2026-12-18 11:11",
+  "_ts": "2026-12-18 18:03",
   "_health": {
     "ccmn_copper": true,
     "ccmn_aluminum": true,
@@ -55,5 +55,5 @@
     "eurusd": true,
     "history": true
   },
-  "_alert_sig": "2026-12-18|Brent den: -3.1 % (pr\u00e1h \u00b13.0 %) \u00b7 $86.89|Hlin\u00edk COMEX (ALI=F) den: -5.0 % (pr\u00e1h \u00b13.0 %) \u00b7 2775.75 USD"
+  "_alert_sig": "2026-12-18|Hlin\u00edk COMEX (ALI=F) den: -3.7 % (pr\u00e1h \u00b13.0 %) \u00b7 2813.5 USD"
 }
