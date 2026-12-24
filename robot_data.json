@@ -1,53 +1,53 @@
 {
   "ccmn": {
-    "copper": 97290.0,
-    "aluminum": 19480.0
+    "copper": 98175.0,
+    "aluminum": 19070.0
   },
   "yf_spot": {
     "HRC=F": {
-      "price": 1493.0,
-      "prev": 1414.0,
-      "delta": 79.0,
-      "delta_pct": 5.587
+      "price": 1414.0,
+      "prev": 1416.0,
+      "delta": -2.0,
+      "delta_pct": -0.141
     },
     "BZ=F": {
-      "price": 88.209999,
-      "prev": 93.900002,
-      "delta": -5.690002,
-      "delta_pct": -6.06
+      "price": 88.279999,
+      "prev": 90.650002,
+      "delta": -2.370003,
+      "delta_pct": -2.614
     },
     "CL=F": {
-      "price": 80.949997,
-      "prev": 84.339996,
-      "delta": -3.389999,
-      "delta_pct": -4.019
+      "price": 81.07,
+      "prev": 81.290001,
+      "delta": -0.220001,
+      "delta_pct": -0.271
     },
     "EURUSD=X": {
-      "price": 1.067578,
-      "prev": 1.070664,
-      "delta": -0.003086,
-      "delta_pct": -0.288
+      "price": 1.069633,
+      "prev": 1.070297,
+      "delta": -0.000664,
+      "delta_pct": -0.062
     },
     "EURCZK=X": {
-      "price": 24.4674,
-      "prev": 24.444799,
-      "delta": 0.0226,
-      "delta_pct": 0.092
+      "price": 24.4881,
+      "prev": 24.4312,
+      "delta": 0.0569,
+      "delta_pct": 0.233
     },
     "HG=F": {
-      "price": 5.4745,
-      "prev": 5.3885,
-      "delta": 0.086,
-      "delta_pct": 1.596
+      "price": 5.509,
+      "prev": 5.411,
+      "delta": 0.098,
+      "delta_pct": 1.811
     },
     "ALI=F": {
-      "price": 2674.0,
-      "prev": 2852.75,
-      "delta": -178.75,
-      "delta_pct": -6.266
+      "price": 2678.0,
+      "prev": 2756.25,
+      "delta": -78.25,
+      "delta_pct": -2.839
     }
   },
-  "_ts": "2026-12-23 19:32",
+  "_ts": "2026-12-24 12:20",
   "_health": {
     "ccmn_copper": true,
     "ccmn_aluminum": true,
@@ -55,5 +55,5 @@
     "eurusd": true,
     "history": true
   },
-  "_alert_sig": "2026-12-23|Brent den: -6.1 % (pr\u00e1h \u00b13.0 %) \u00b7 $88.21|Hlin\u00edk COMEX (ALI=F) den: -6.3 % (pr\u00e1h \u00b13.0 %) \u00b7 2674.0 USD"
+  "_alert_sig": "2026-12-24|"
 }
