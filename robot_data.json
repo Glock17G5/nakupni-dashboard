@@ -1,53 +1,53 @@
 {
   "ccmn": {
-    "copper": 101500.0,
-    "aluminum": 18510.0
+    "copper": 99700.0,
+    "aluminum": 18410.0
   },
   "yf_spot": {
     "HRC=F": {
-      "price": 1421.0,
-      "prev": 1416.0,
-      "delta": 5.0,
-      "delta_pct": 0.353
+      "price": 1497.0,
+      "prev": 1421.0,
+      "delta": 76.0,
+      "delta_pct": 5.348
     },
     "BZ=F": {
-      "price": 88.75,
-      "prev": 90.800003,
-      "delta": -2.050003,
-      "delta_pct": -2.258
+      "price": 87.889999,
+      "prev": 90.150002,
+      "delta": -2.260002,
+      "delta_pct": -2.507
     },
     "CL=F": {
-      "price": 81.169998,
-      "prev": 80.93,
-      "delta": 0.239998,
-      "delta_pct": 0.297
+      "price": 79.860001,
+      "prev": 79.889999,
+      "delta": -0.029999,
+      "delta_pct": -0.038
     },
     "EURUSD=X": {
-      "price": 1.067692,
-      "prev": 1.067464,
-      "delta": 0.000228,
-      "delta_pct": 0.021
+      "price": 1.067008,
+      "prev": 1.069839,
+      "delta": -0.002831,
+      "delta_pct": -0.265
     },
     "EURCZK=X": {
-      "price": 24.5243,
-      "prev": 24.4426,
-      "delta": 0.081699,
-      "delta_pct": 0.334
+      "price": 24.5378,
+      "prev": 24.432199,
+      "delta": 0.1056,
+      "delta_pct": 0.432
     },
     "HG=F": {
-      "price": 5.459,
-      "prev": 5.455,
-      "delta": 0.004,
-      "delta_pct": 0.073
+      "price": 5.472,
+      "prev": 5.395,
+      "delta": 0.077,
+      "delta_pct": 1.427
     },
     "ALI=F": {
-      "price": 2564.75,
-      "prev": 2735.5,
-      "delta": -170.75,
-      "delta_pct": -6.242
+      "price": 2600.0,
+      "prev": 2655.75,
+      "delta": -55.75,
+      "delta_pct": -2.099
     }
   },
-  "_ts": "2026-12-28 14:06",
+  "_ts": "2026-12-29 13:27",
   "_health": {
     "ccmn_copper": true,
     "ccmn_aluminum": true,
@@ -55,5 +55,5 @@
     "eurusd": true,
     "history": true
   },
-  "_alert_sig": "2026-12-28|Hlin\u00edk COMEX (ALI=F) den: -6.2 % (pr\u00e1h \u00b13.0 %) \u00b7 2564.75 USD"
+  "_alert_sig": "2026-12-29|"
 }
