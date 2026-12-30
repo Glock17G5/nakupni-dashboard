@@ -1,53 +1,53 @@
 {
   "ccmn": {
-    "copper": 99700.0,
-    "aluminum": 18410.0
+    "copper": 98130.0,
+    "aluminum": 18195.0
   },
   "yf_spot": {
     "HRC=F": {
-      "price": 1497.0,
+      "price": 1451.0,
       "prev": 1421.0,
-      "delta": 76.0,
-      "delta_pct": 5.348
+      "delta": 30.0,
+      "delta_pct": 2.111
     },
     "BZ=F": {
-      "price": 87.889999,
-      "prev": 90.150002,
-      "delta": -2.260002,
-      "delta_pct": -2.507
+      "price": 85.099998,
+      "prev": 89.370003,
+      "delta": -4.270004,
+      "delta_pct": -4.778
     },
     "CL=F": {
-      "price": 79.860001,
-      "prev": 79.889999,
-      "delta": -0.029999,
-      "delta_pct": -0.038
+      "price": 76.75,
+      "prev": 78.93,
+      "delta": -2.18,
+      "delta_pct": -2.762
     },
     "EURUSD=X": {
-      "price": 1.067008,
-      "prev": 1.069839,
-      "delta": -0.002831,
-      "delta_pct": -0.265
+      "price": 1.061121,
+      "prev": 1.067578,
+      "delta": -0.006457,
+      "delta_pct": -0.605
     },
     "EURCZK=X": {
-      "price": 24.5378,
-      "prev": 24.432199,
-      "delta": 0.1056,
-      "delta_pct": 0.432
+      "price": 24.4863,
+      "prev": 24.4881,
+      "delta": -0.001801,
+      "delta_pct": -0.007
     },
     "HG=F": {
-      "price": 5.472,
-      "prev": 5.395,
-      "delta": 0.077,
-      "delta_pct": 1.427
+      "price": 5.502,
+      "prev": 5.378,
+      "delta": 0.124,
+      "delta_pct": 2.306
     },
     "ALI=F": {
-      "price": 2600.0,
-      "prev": 2655.75,
-      "delta": -55.75,
-      "delta_pct": -2.099
+      "price": 2593.25,
+      "prev": 2670.0,
+      "delta": -76.75,
+      "delta_pct": -2.875
     }
   },
-  "_ts": "2026-12-29 13:27",
+  "_ts": "2026-12-30 12:44",
   "_health": {
     "ccmn_copper": true,
     "ccmn_aluminum": true,
@@ -55,5 +55,5 @@
     "eurusd": true,
     "history": true
   },
-  "_alert_sig": "2026-12-29|"
+  "_alert_sig": "2026-12-30|Brent den: -4.8 % (pr\u00e1h \u00b13.0 %) \u00b7 $85.10"
 }
