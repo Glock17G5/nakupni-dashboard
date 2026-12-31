@@ -1,53 +1,53 @@
 {
   "ccmn": {
-    "copper": 98130.0,
-    "aluminum": 18195.0
+    "copper": 98400.0,
+    "aluminum": 17850.0
   },
   "yf_spot": {
     "HRC=F": {
-      "price": 1482.0,
+      "price": 1461.0,
       "prev": 1421.0,
-      "delta": 61.0,
-      "delta_pct": 4.293
+      "delta": 40.0,
+      "delta_pct": 2.815
     },
     "BZ=F": {
-      "price": 84.610001,
-      "prev": 89.370003,
-      "delta": -4.760002,
-      "delta_pct": -5.326
+      "price": 89.080002,
+      "prev": 87.029999,
+      "delta": 2.050003,
+      "delta_pct": 2.356
     },
     "CL=F": {
-      "price": 76.629997,
-      "prev": 78.93,
-      "delta": -2.300003,
-      "delta_pct": -2.914
+      "price": 80.690002,
+      "prev": 76.360001,
+      "delta": 4.330002,
+      "delta_pct": 5.671
     },
     "EURUSD=X": {
-      "price": 1.060445,
-      "prev": 1.067578,
-      "delta": -0.007132,
-      "delta_pct": -0.668
+      "price": 1.059098,
+      "prev": 1.062925,
+      "delta": -0.003827,
+      "delta_pct": -0.36
     },
     "EURCZK=X": {
-      "price": 24.4963,
-      "prev": 24.4881,
-      "delta": 0.0082,
-      "delta_pct": 0.033
+      "price": 24.4991,
+      "prev": 24.4835,
+      "delta": 0.0156,
+      "delta_pct": 0.064
     },
     "HG=F": {
-      "price": 5.49,
-      "prev": 5.378,
-      "delta": 0.112,
-      "delta_pct": 2.083
+      "price": 5.967,
+      "prev": 5.4325,
+      "delta": 0.5345,
+      "delta_pct": 9.839
     },
     "ALI=F": {
-      "price": 2570.75,
-      "prev": 2670.0,
-      "delta": -99.25,
-      "delta_pct": -3.717
+      "price": 2574.25,
+      "prev": 2631.25,
+      "delta": -57.0,
+      "delta_pct": -2.166
     }
   },
-  "_ts": "2026-12-30 20:11",
+  "_ts": "2026-12-31 12:59",
   "_health": {
     "ccmn_copper": true,
     "ccmn_aluminum": true,
@@ -55,5 +55,5 @@
     "eurusd": true,
     "history": true
   },
-  "_alert_sig": "2026-12-30|Brent den: -5.3 % (pr\u00e1h \u00b13.0 %) \u00b7 $84.61|Hlin\u00edk COMEX (ALI=F) den: -3.7 % (pr\u00e1h \u00b13.0 %) \u00b7 2570.75 USD"
+  "_alert_sig": "2026-12-31|M\u011b\u010f COMEX (HG=F) den: +9.8 % (pr\u00e1h \u00b13.0 %) \u00b7 5.967 USD/lb"
 }
