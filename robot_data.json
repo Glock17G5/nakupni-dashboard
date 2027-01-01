@@ -5,49 +5,49 @@
   },
   "yf_spot": {
     "HRC=F": {
-      "price": 1487.0,
+      "price": 1463.0,
       "prev": 1461.0,
-      "delta": 26.0,
-      "delta_pct": 1.78
+      "delta": 2.0,
+      "delta_pct": 0.137
     },
     "BZ=F": {
-      "price": 90.160004,
+      "price": 90.330002,
       "prev": 87.029999,
-      "delta": 3.130005,
-      "delta_pct": 3.596
+      "delta": 3.300003,
+      "delta_pct": 3.792
     },
     "CL=F": {
-      "price": 80.699997,
+      "price": 80.870003,
       "prev": 76.360001,
-      "delta": 4.339996,
-      "delta_pct": 5.684
+      "delta": 4.510002,
+      "delta_pct": 5.906
     },
     "EURUSD=X": {
-      "price": 1.054296,
-      "prev": 1.062925,
-      "delta": -0.008629,
-      "delta_pct": -0.812
+      "price": 1.055186,
+      "prev": 1.059715,
+      "delta": -0.004529,
+      "delta_pct": -0.427
     },
     "EURCZK=X": {
-      "price": 24.454599,
-      "prev": 24.4835,
-      "delta": -0.0289,
-      "delta_pct": -0.118
+      "price": 24.452999,
+      "prev": 24.4636,
+      "delta": -0.010601,
+      "delta_pct": -0.043
     },
     "HG=F": {
-      "price": 6.035,
+      "price": 5.9815,
       "prev": 5.4325,
-      "delta": 0.6025,
-      "delta_pct": 11.091
+      "delta": 0.549,
+      "delta_pct": 10.106
     },
     "ALI=F": {
-      "price": 2547.75,
+      "price": 2608.0,
       "prev": 2631.25,
-      "delta": -83.5,
-      "delta_pct": -3.173
+      "delta": -23.25,
+      "delta_pct": -0.884
     }
   },
-  "_ts": "2026-12-31 20:29",
+  "_ts": "2027-01-01 13:33",
   "_health": {
     "ccmn_copper": true,
     "ccmn_aluminum": true,
@@ -55,5 +55,5 @@
     "eurusd": true,
     "history": true
   },
-  "_alert_sig": "2026-12-31|Brent den: +3.6 % (pr\u00e1h \u00b13.0 %) \u00b7 $90.16|Hlin\u00edk COMEX (ALI=F) den: -3.2 % (pr\u00e1h \u00b13.0 %) \u00b7 2547.75 USD|M\u011b\u010f COMEX (HG=F) den: +11.1 % (pr\u00e1h \u00b13.0 %) \u00b7 6.035 USD/lb"
+  "_alert_sig": "2027-01-01|Brent den: +3.8 % (pr\u00e1h \u00b13.0 %) \u00b7 $90.33|M\u011b\u010f COMEX (HG=F) den: +10.1 % (pr\u00e1h \u00b13.0 %) \u00b7 5.9815 USD/lb"
 }
